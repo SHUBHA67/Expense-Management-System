@@ -1,0 +1,155 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <p class="text-muted mb-0">Your money at a glance.</p>
+  <input type="month" class="form-control w-auto" aria-label="Month" [value]="month()" (change)="changeMonth($event)">
+</div>
+
+<app-status [error]="error()" />
+@if (error()) {
+  <button type="button" class="btn btn-primary" (click)="load()">Try again</button>
+}
+
+@if (loading()) {
+  <div role="status" aria-label="Loading dashboard">
+    <div class="row g-3 mb-3">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="col-sm-6 col-xl-3"><div class="skeleton" style="height: 150px"></div></div>
+      }
+    </div>
+    <div class="row g-3">
+      <div class="col-lg-7"><div class="skeleton" style="height: 340px"></div></div>
+      <div class="col-lg-5"><div class="skeleton" style="height: 340px"></div></div>
+    </div>
+  </div>
+}
+
+@if (data(); as d) {
+  <div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+      <app-stat-card label="Total Balance" [value]="d.availableBalance" tone="cream" [icon]="icons.balance"
+                     note="Income minus expenses, all time" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <app-stat-card label="Total Income" [value]="d.totalIncome" tone="lime" [icon]="icons.income"
+                     [note]="'This month ' + (d.monthlyIncome | currency: 'INR')"
+                     [change]="changes().income" changeLabel="vs last month" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <app-stat-card label="Total Expenses" [value]="d.totalExpenses" tone="lavender" [icon]="icons.expense"
+                     [note]="'This month ' + (d.monthlyExpenses | currency: 'INR')"
+                     [change]="changes().expense" changeLabel="vs last month" [higherIsGood]="false" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <app-stat-card label="Monthly Savings" [value]="d.monthlySavings" tone="purple" [icon]="icons.savings"
+                     note="Selected month" [change]="changes().savings" changeLabel="vs last month" />
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-7">
+      <section class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Income vs Expense</h2>
+          <p class="small text-muted">Six months ending with the selected month</p>
+          <app-chart [config]="bar()!" label="Monthly income and expense" />
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Expense Breakdown</h2>
+          @if (categories().length) {
+            <app-chart [config]="pie()!" label="Expenses by category" />
+            <ul class="list-unstyled mt-3 mb-0">
+              @for (c of categories(); track c.categoryId; let i = $index) {
+                <li class="d-flex align-items-center gap-2 py-1">
+                  <span class="swatch" [style.background]="color(i)"></span>
+                  <span class="me-auto">{{ c.categoryName }}</span>
+                  <span class="small text-muted">{{ c.percent | number: '1.0-1' }}%</span>
+                  <span class="fw-semibold">{{ c.total | currency: 'INR' }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty"><svg lucideInbox [size]="32"></svg>No expenses this month.</div>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <section class="card h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 mb-0">Recent Transactions</h2>
+            <a routerLink="/history" class="small fw-semibold">View all</a>
+          </div>
+          @for (t of d.recentTransactions; track t.id) {
+            <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+              @if (t.transactionType === 'INCOME') {
+                <span class="tx-icon in"><svg lucideArrowDownLeft [size]="18"></svg></span>
+              } @else {
+                <span class="tx-icon out"><svg lucideArrowUpRight [size]="18"></svg></span>
+              }
+              <div class="me-auto" style="min-width: 0">
+                <div class="fw-semibold text-truncate">{{ t.description || t.categoryName }}</div>
+                <div class="small text-muted">{{ t.categoryName }} · {{ t.transactionDate | date: 'dd MMM y' }}</div>
+              </div>
+              <div class="text-end text-nowrap">
+                <div class="fw-semibold" [class]="t.transactionType === 'INCOME' ? 'text-success' : 'text-danger'">
+                  {{ t.transactionType === 'INCOME' ? '+' : '-' }}{{ t.amount | currency: 'INR' }}
+                </div>
+                <div class="small text-muted">{{ t.transactionType === 'INCOME' ? 'Income' : 'Expense' }}</div>
+              </div>
+            </div>
+          } @empty {
+            <div class="empty">
+              <svg lucideInbox [size]="32"></svg>No transactions yet.
+              <a class="btn btn-primary btn-sm" routerLink="/expenses">Add an expense</a>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="card h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 mb-0">Budget Overview</h2>
+            <a routerLink="/budgets" class="small fw-semibold">Manage</a>
+          </div>
+          @for (b of budgets(); track b.id) {
+            <div class="py-2">
+              <div class="d-flex justify-content-between gap-2">
+                <span class="fw-semibold">{{ b.categoryName }}</span>
+                <span class="small text-muted">{{ b.spent | currency: 'INR' }} of {{ b.amount | currency: 'INR' }}</span>
+              </div>
+              <div class="progress my-1" role="progressbar" [attr.aria-label]="b.categoryName + ' budget used'"
+                   [attr.aria-valuenow]="b.percentUsed" aria-valuemin="0" aria-valuemax="100" style="height: 8px">
+                <div class="progress-bar" [class.bg-success]="b.status === 'OK'"
+                     [class.bg-warning]="b.status === 'WARNING'" [class.bg-danger]="b.status === 'EXCEEDED'"
+                     [style.width.%]="b.percentUsed > 100 ? 100 : b.percentUsed"></div>
+              </div>
+              <div class="d-flex justify-content-between small">
+                <span>Remaining {{ b.remaining | currency: 'INR' }}</span>
+                @if (b.status !== 'OK') {
+                  <span class="fw-semibold" [class.text-danger]="b.status === 'EXCEEDED'">
+                    <svg lucideTriangleAlert [size]="14"></svg>
+                    {{ b.status === 'EXCEEDED' ? 'Exceeded' : 'Close to limit' }}
+                  </span>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="empty">
+              <svg lucideInbox [size]="32"></svg>No budgets for this month.
+              <a class="btn btn-primary btn-sm" routerLink="/budgets">Set a budget</a>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+}
